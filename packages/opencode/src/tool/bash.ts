@@ -92,6 +92,13 @@ export const BashTool = Tool.define("bash", async () => {
         for (let i = 0; i < node.childCount; i++) {
           const child = node.child(i)
           if (!child) continue
+          
+          // Skip potentially dangerous syntax or weird redirections
+          if (child.type === "redirected_statement" || child.type === "pipeline") {
+            log.warn("detected potentially dangerous shell syntax", { type: child.type })
+            continue
+          }
+
           if (
             child.type !== "command_name" &&
             child.type !== "word" &&
@@ -102,6 +109,13 @@ export const BashTool = Tool.define("bash", async () => {
             continue
           }
           command.push(child.text)
+        }
+
+        if (command.length === 0) continue
+
+        // Basic command validation - don't allow potentially malicious one-liners
+        if (command[0].includes(";") || command[0].includes("&") || command[0].includes("|")) {
+           throw new Error(`Command name contains invalid characters: ${command[0]}`)
         }
 
         // not an exhaustive list, but covers most common cases
