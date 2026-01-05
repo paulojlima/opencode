@@ -106,7 +106,7 @@ export function DialogConnectProvider(props: { provider: string }) {
     })
   })
 
-  async function complete() {
+  async function complete(providerID: string = props.provider) {
     await globalSDK.client.global.dispose()
     dialog.close()
     showToast({
@@ -297,13 +297,13 @@ export function DialogConnectProvider(props: { provider: string }) {
                       }
 
                       setFormStore("error", undefined)
-                      const { error } = await globalSDK.client.provider.oauth.callback({
+                      const { error, data } = await globalSDK.client.provider.oauth.callback({
                         providerID: props.provider,
                         method: store.methodIndex,
                         code,
                       })
                       if (!error) {
-                        await complete()
+                        await complete(data?.provider ?? props.provider)
                         return
                       }
                       setFormStore("error", "Invalid authorization code")
@@ -355,7 +355,7 @@ export function DialogConnectProvider(props: { provider: string }) {
                         dialog.close()
                         return
                       }
-                      await complete()
+                      await complete(result.data?.provider ?? props.provider)
                     })
 
                     return (
