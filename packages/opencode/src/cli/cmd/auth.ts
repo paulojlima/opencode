@@ -242,13 +242,13 @@ export const AuthLoginCommand = cmd({
           try {
             const response = await fetch(`${url}/.well-known/opencode`)
             if (!response.ok) {
-              prompts.log.error(`Failed to fetch well-known config: ${response.status}`)
+              prompts.log.error(`Failed to fetch the config: received a ${response.status} from ${url}`)
               prompts.outro("Done")
               return
             }
             wellknown = await response.json()
           } catch {
-            prompts.log.error(`Failed to connect to ${url}`)
+            prompts.log.error(`Failed to fetch the config from ${url}`)
             prompts.outro("Done")
             return
           }
