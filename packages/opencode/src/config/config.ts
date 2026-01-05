@@ -876,21 +876,34 @@ export namespace Config {
       lsp: z
         .union([
           z.literal(false),
-          z.record(
-            z.string(),
-            z.union([
+          z
+            .object({
+              timeout: z
+                .number()
+                .int()
+                .positive()
+                .optional()
+                .describe(
+                  "Global timeout in milliseconds for LSP server initialization. Default is 45000 (45 seconds).",
+                ),
+            })
+            .catchall(
               z.object({
-                disabled: z.literal(true),
-              }),
-              z.object({
-                command: z.array(z.string()),
+                command: z.array(z.string()).optional(),
                 extensions: z.array(z.string()).optional(),
                 disabled: z.boolean().optional(),
                 env: z.record(z.string(), z.string()).optional(),
                 initialization: z.record(z.string(), z.any()).optional(),
+                timeout: z
+                  .number()
+                  .int()
+                  .positive()
+                  .optional()
+                  .describe(
+                    "Timeout in milliseconds for this LSP server's initialization. Overrides global lsp.timeout.",
+                  ),
               }),
-            ]),
-          ),
+            ),
         ])
         .optional()
         .refine(
@@ -900,6 +913,8 @@ export namespace Config {
             const serverIds = new Set(Object.values(LSPServer).map((s) => s.id))
 
             return Object.entries(data).every(([id, config]) => {
+              if (id === "timeout") return true
+              if (typeof config !== "object") return false
               if (config.disabled) return true
               if (serverIds.has(id)) return true
               return Boolean(config.extensions)

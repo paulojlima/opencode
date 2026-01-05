@@ -913,3 +913,238 @@ test("permission config preserves key order", async () => {
     },
   })
 })
+
+test("accepts LSP config with global timeout", async () => {
+  await using tmp = await tmpdir({
+    init: async (dir) => {
+      await Bun.write(
+        path.join(dir, "opencode.json"),
+        JSON.stringify({
+          $schema: "https://opencode.ai/config.json",
+          lsp: {
+            timeout: 90000,
+          },
+        }),
+      )
+    },
+  })
+  await Instance.provide({
+    directory: tmp.path,
+    fn: async () => {
+      const config = await Config.get()
+      expect(config.lsp).not.toBe(false)
+      if (config.lsp && typeof config.lsp === "object") {
+        expect(config.lsp.timeout).toBe(90000)
+      }
+    },
+  })
+})
+
+test("accepts LSP config with per-server timeout", async () => {
+  await using tmp = await tmpdir({
+    init: async (dir) => {
+      await Bun.write(
+        path.join(dir, "opencode.json"),
+        JSON.stringify({
+          $schema: "https://opencode.ai/config.json",
+          lsp: {
+            typescript: {
+              timeout: 180000,
+              command: ["typescript-language-server", "--stdio"],
+            },
+          },
+        }),
+      )
+    },
+  })
+  await Instance.provide({
+    directory: tmp.path,
+    fn: async () => {
+      const config = await Config.get()
+      expect(config.lsp).not.toBe(false)
+      if (config.lsp && typeof config.lsp === "object") {
+        expect(config.lsp["typescript"]).toMatchObject({
+          timeout: 180000,
+          command: ["typescript-language-server", "--stdio"],
+        })
+      }
+    },
+  })
+})
+
+test("accepts LSP config with both global and per-server timeout", async () => {
+  await using tmp = await tmpdir({
+    init: async (dir) => {
+      await Bun.write(
+        path.join(dir, "opencode.json"),
+        JSON.stringify({
+          $schema: "https://opencode.ai/config.json",
+          lsp: {
+            timeout: 60000,
+            gopls: {
+              timeout: 180000,
+              command: ["gopls"],
+            },
+            typescript: {
+              command: ["typescript-language-server", "--stdio"],
+            },
+          },
+        }),
+      )
+    },
+  })
+  await Instance.provide({
+    directory: tmp.path,
+    fn: async () => {
+      const config = await Config.get()
+      expect(config.lsp).not.toBe(false)
+      if (config.lsp && typeof config.lsp === "object") {
+        expect(config.lsp.timeout).toBe(60000)
+        expect(config.lsp["gopls"]).toMatchObject({
+          timeout: 180000,
+          command: ["gopls"],
+        })
+        expect(config.lsp["typescript"]).toMatchObject({
+          command: ["typescript-language-server", "--stdio"],
+        })
+        expect(config.lsp["typescript"]).not.toHaveProperty("timeout")
+      }
+    },
+  })
+})
+
+test("rejects LSP config with invalid global timeout type", async () => {
+  await using tmp = await tmpdir({
+    init: async (dir) => {
+      await Bun.write(
+        path.join(dir, "opencode.json"),
+        JSON.stringify({
+          $schema: "https://opencode.ai/config.json",
+          lsp: {
+            timeout: "invalid",
+          },
+        }),
+      )
+    },
+  })
+  await Instance.provide({
+    directory: tmp.path,
+    fn: async () => {
+      await expect(Config.get()).rejects.toThrow()
+    },
+  })
+})
+
+test("rejects LSP config with negative timeout", async () => {
+  await using tmp = await tmpdir({
+    init: async (dir) => {
+      await Bun.write(
+        path.join(dir, "opencode.json"),
+        JSON.stringify({
+          $schema: "https://opencode.ai/config.json",
+          lsp: {
+            timeout: -1000,
+          },
+        }),
+      )
+    },
+  })
+  await Instance.provide({
+    directory: tmp.path,
+    fn: async () => {
+      await expect(Config.get()).rejects.toThrow()
+    },
+  })
+})
+
+test("accepts LSP config with disabled server alongside timeout", async () => {
+  await using tmp = await tmpdir({
+    init: async (dir) => {
+      await Bun.write(
+        path.join(dir, "opencode.json"),
+        JSON.stringify({
+          $schema: "https://opencode.ai/config.json",
+          lsp: {
+            timeout: 90000,
+            typescript: {
+              disabled: true,
+            },
+          },
+        }),
+      )
+    },
+  })
+  await Instance.provide({
+    directory: tmp.path,
+    fn: async () => {
+      const config = await Config.get()
+      expect(config.lsp).not.toBe(false)
+      if (config.lsp && typeof config.lsp === "object") {
+        expect(config.lsp.timeout).toBe(90000)
+        expect(config.lsp["typescript"]).toMatchObject({
+          disabled: true,
+        })
+      }
+    },
+  })
+})
+
+test("rejects LSP config with zero timeout", async () => {
+  await using tmp = await tmpdir({
+    init: async (dir) => {
+      await Bun.write(
+        path.join(dir, "opencode.json"),
+        JSON.stringify({
+          $schema: "https://opencode.ai/config.json",
+          lsp: {
+            timeout: 0,
+          },
+        }),
+      )
+    },
+  })
+  await Instance.provide({
+    directory: tmp.path,
+    fn: async () => {
+      await expect(Config.get()).rejects.toThrow()
+    },
+  })
+})
+
+test("preserves built-in server timeout when overriding with command but no timeout", async () => {
+  await using tmp = await tmpdir({
+    init: async (dir) => {
+      await Bun.write(
+        path.join(dir, "opencode.json"),
+        JSON.stringify({
+          $schema: "https://opencode.ai/config.json",
+          lsp: {
+            timeout: 30000,
+            typescript: {
+              timeout: 90000,
+            },
+            gopls: {
+              command: ["gopls", "serve"],
+            },
+          },
+        }),
+      )
+    },
+  })
+  await Instance.provide({
+    directory: tmp.path,
+    fn: async () => {
+      const config = await Config.get()
+      expect(config.lsp).not.toBe(false)
+      if (config.lsp && typeof config.lsp === "object") {
+        expect(config.lsp.timeout).toBe(30000)
+        expect(config.lsp["typescript"]).toMatchObject({
+          timeout: 90000,
+        })
+        expect(config.lsp["gopls"]).toMatchObject({
+          command: ["gopls", "serve"],
+        })
+      }
+    },
+  })
+})
