@@ -60,8 +60,21 @@ export namespace Config {
     for (const [key, value] of Object.entries(auth)) {
       if (value.type === "wellknown") {
         process.env[value.key] = value.token
-        const wellknown = (await fetch(`${key}/.well-known/opencode`).then((x) => x.json())) as any
-        result = mergeConfigConcatArrays(result, await load(JSON.stringify(wellknown.config ?? {}), process.cwd()))
+        try {
+          log.debug("fetching wellknown config", { url: `${key}/.well-known/opencode` })
+          const response = await fetch(`${key}/.well-known/opencode`)
+          if (!response.ok) {
+            log.warn("failed to fetch wellknown config", { url: key, status: response.status })
+            continue
+          }
+          const body = await response.text()
+          const hash = new Bun.CryptoHasher("sha256").update(body).digest("hex")
+          log.debug("loaded wellknown config", { url: key, hash })
+          const wellknown = JSON.parse(body) as any
+          result = mergeConfigConcatArrays(result, await load(JSON.stringify(wellknown.config ?? {}), process.cwd()))
+        } catch (error) {
+          log.warn("failed to load wellknown config", { url: key, error })
+        }
       }
     }
 
