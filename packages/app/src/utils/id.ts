@@ -9,6 +9,7 @@ const prefixes = {
   pty: "pty",
 } as const
 
+// Total length of the ID suffix (12 hex chars for timestamp + 14 random base62 chars)
 const LENGTH = 26
 let lastTimestamp = 0
 let counter = 0
