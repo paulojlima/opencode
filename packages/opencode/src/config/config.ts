@@ -876,34 +876,24 @@ export namespace Config {
       lsp: z
         .union([
           z.literal(false),
-          z
-            .object({
+          z.record(
+            z.string(),
+            z.object({
+              command: z.array(z.string()).optional(),
+              extensions: z.array(z.string()).optional(),
+              disabled: z.boolean().optional(),
+              env: z.record(z.string(), z.string()).optional(),
+              initialization: z.record(z.string(), z.any()).optional(),
               timeout: z
                 .number()
                 .int()
                 .positive()
                 .optional()
                 .describe(
-                  "Global timeout in milliseconds for LSP server initialization. Default is 45000 (45 seconds).",
+                  "Timeout in milliseconds for this LSP server's initialization. Default is 45000 (45 seconds).",
                 ),
-            })
-            .catchall(
-              z.object({
-                command: z.array(z.string()).optional(),
-                extensions: z.array(z.string()).optional(),
-                disabled: z.boolean().optional(),
-                env: z.record(z.string(), z.string()).optional(),
-                initialization: z.record(z.string(), z.any()).optional(),
-                timeout: z
-                  .number()
-                  .int()
-                  .positive()
-                  .optional()
-                  .describe(
-                    "Timeout in milliseconds for this LSP server's initialization. Overrides global lsp.timeout.",
-                  ),
-              }),
-            ),
+            }),
+          ),
         ])
         .optional()
         .refine(
@@ -913,15 +903,30 @@ export namespace Config {
             const serverIds = new Set(Object.values(LSPServer).map((s) => s.id))
 
             return Object.entries(data).every(([id, config]) => {
-              if (id === "timeout") return true
-              if (typeof config !== "object") return false
               if (config.disabled) return true
-              if (serverIds.has(id)) return true
-              return Boolean(config.extensions)
+
+              const hasCommand = Boolean(config.command)
+              const isBuiltIn = serverIds.has(id)
+
+              // Unknown servers must have command
+              if (!isBuiltIn && !hasCommand) return false
+
+              // Custom server with command must have extensions
+              if (hasCommand) {
+                return Boolean(config.extensions)
+              }
+
+              // Built-in server override does not allow these
+              if (config.env || config.initialization || config.extensions) {
+                return false
+              }
+
+              return true
             })
           },
           {
-            error: "For custom LSP servers, 'extensions' array is required.",
+            error:
+              "Invalid LSP configuration. Built-in servers can only override 'timeout' and 'disabled'. Custom servers require 'command' and 'extensions'.",
           },
         ),
       instructions: z.array(z.string()).optional().describe("Additional instruction files or patterns to include"),

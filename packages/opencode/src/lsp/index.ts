@@ -91,13 +91,7 @@ export namespace LSP {
           servers,
           clients,
           spawning: new Map<string, Promise<LSPClient.Info | undefined>>(),
-          globalTimeout: DEFAULT_LSP_TIMEOUT,
         }
-      }
-
-      const globalTimeout = typeof cfg.lsp === "object" && cfg.lsp?.timeout ? cfg.lsp.timeout : DEFAULT_LSP_TIMEOUT
-      if (globalTimeout !== DEFAULT_LSP_TIMEOUT) {
-        log.info("LSP timeout overridden", { timeout: globalTimeout, default: DEFAULT_LSP_TIMEOUT })
       }
 
       for (const server of Object.values(LSPServer)) {
@@ -107,8 +101,6 @@ export namespace LSP {
       filterExperimentalServers(servers)
 
       for (const [name, item] of Object.entries(cfg.lsp ?? {})) {
-        // Skip 'timeout' key since it's a global config option, not a server definition
-        if (name === "timeout") continue
         if (typeof item !== "object") continue
         const existing = servers[name]
         if (item.disabled) {
@@ -165,7 +157,6 @@ export namespace LSP {
         servers,
         clients,
         spawning: new Map<string, Promise<LSPClient.Info | undefined>>(),
-        globalTimeout,
       }
     },
     async (state) => {
@@ -225,12 +216,12 @@ export namespace LSP {
       if (!handle) return undefined
       log.info("spawned lsp server", { serverID: server.id })
 
-      const timeout = server.timeout ?? s.globalTimeout
+      const timeout = server.timeout ?? DEFAULT_LSP_TIMEOUT
       if (server.timeout !== undefined) {
         log.info("LSP server timeout overridden", {
           serverID: server.id,
           timeout: server.timeout,
-          globalTimeout: s.globalTimeout,
+          default: DEFAULT_LSP_TIMEOUT,
         })
       }
 
