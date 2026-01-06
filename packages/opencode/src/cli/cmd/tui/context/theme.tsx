@@ -52,6 +52,7 @@ type ThemeColors = {
   info: RGBA
   text: RGBA
   textMuted: RGBA
+  placeholderText: RGBA
   selectedListItemText: RGBA
   background: RGBA
   backgroundPanel: RGBA
@@ -129,9 +130,10 @@ type ColorValue = HexColor | RefName | Variant | RGBA
 type ThemeJson = {
   $schema?: string
   defs?: Record<string, HexColor | RefName>
-  theme: Omit<Record<keyof ThemeColors, ColorValue>, "selectedListItemText" | "backgroundMenu"> & {
+  theme: Omit<Record<keyof ThemeColors, ColorValue>, "selectedListItemText" | "backgroundMenu" | "placeholderText"> & {
     selectedListItemText?: ColorValue
     backgroundMenu?: ColorValue
+    placeholderText?: ColorValue
     thinkingOpacity?: number
   }
 }
@@ -196,7 +198,7 @@ function resolveTheme(theme: ThemeJson, mode: "dark" | "light") {
 
   const resolved = Object.fromEntries(
     Object.entries(theme.theme)
-      .filter(([key]) => key !== "selectedListItemText" && key !== "backgroundMenu" && key !== "thinkingOpacity")
+      .filter(([key]) => key !== "selectedListItemText" && key !== "backgroundMenu" && key !== "placeholderText" && key !== "thinkingOpacity")
       .map(([key, value]) => {
         return [key, resolveColor(value as ColorValue)]
       }),
@@ -217,6 +219,13 @@ function resolveTheme(theme: ThemeJson, mode: "dark" | "light") {
     resolved.backgroundMenu = resolveColor(theme.theme.backgroundMenu)
   } else {
     resolved.backgroundMenu = resolved.backgroundElement
+  }
+
+  // Handle placeholderText - optional with fallback to textMuted
+  if (theme.theme.placeholderText !== undefined) {
+    resolved.placeholderText = resolveColor(theme.theme.placeholderText)
+  } else {
+    resolved.placeholderText = resolved.textMuted
   }
 
   // Handle thinkingOpacity - optional with default of 0.6
@@ -473,6 +482,7 @@ function generateSystem(colors: TerminalColors, mode: "dark" | "light"): ThemeJs
       // Text colors
       text: fg,
       textMuted,
+      placeholderText: textMuted,
       selectedListItemText: bg,
 
       // Background colors
