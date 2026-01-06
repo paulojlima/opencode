@@ -55,6 +55,7 @@ type ThemeColors = {
   selectedListItemText: RGBA
   background: RGBA
   backgroundPanel: RGBA
+  backgroundSidebar: RGBA
   backgroundElement: RGBA
   backgroundMenu: RGBA
   border: RGBA
@@ -129,9 +130,10 @@ type ColorValue = HexColor | RefName | Variant | RGBA
 type ThemeJson = {
   $schema?: string
   defs?: Record<string, HexColor | RefName>
-  theme: Omit<Record<keyof ThemeColors, ColorValue>, "selectedListItemText" | "backgroundMenu"> & {
+  theme: Omit<Record<keyof ThemeColors, ColorValue>, "selectedListItemText" | "backgroundMenu" | "backgroundSidebar"> & {
     selectedListItemText?: ColorValue
     backgroundMenu?: ColorValue
+    backgroundSidebar?: ColorValue
     thinkingOpacity?: number
   }
 }
@@ -196,7 +198,7 @@ function resolveTheme(theme: ThemeJson, mode: "dark" | "light") {
 
   const resolved = Object.fromEntries(
     Object.entries(theme.theme)
-      .filter(([key]) => key !== "selectedListItemText" && key !== "backgroundMenu" && key !== "thinkingOpacity")
+      .filter(([key]) => key !== "selectedListItemText" && key !== "backgroundMenu" && key !== "backgroundSidebar" && key !== "thinkingOpacity")
       .map(([key, value]) => {
         return [key, resolveColor(value as ColorValue)]
       }),
@@ -217,6 +219,13 @@ function resolveTheme(theme: ThemeJson, mode: "dark" | "light") {
     resolved.backgroundMenu = resolveColor(theme.theme.backgroundMenu)
   } else {
     resolved.backgroundMenu = resolved.backgroundElement
+  }
+
+  // Handle backgroundSidebar - optional with fallback to backgroundPanel
+  if (theme.theme.backgroundSidebar !== undefined) {
+    resolved.backgroundSidebar = resolveColor(theme.theme.backgroundSidebar)
+  } else {
+    resolved.backgroundSidebar = resolved.backgroundPanel
   }
 
   // Handle thinkingOpacity - optional with default of 0.6
@@ -478,6 +487,7 @@ function generateSystem(colors: TerminalColors, mode: "dark" | "light"): ThemeJs
       // Background colors
       background: bg,
       backgroundPanel: grays[2],
+      backgroundSidebar: grays[2],
       backgroundElement: grays[3],
       backgroundMenu: grays[3],
 
