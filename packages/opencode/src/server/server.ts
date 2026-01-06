@@ -70,6 +70,8 @@ export namespace Server {
     Disposed: BusEvent.define("global.disposed", z.object({})),
   }
 
+  let defaultTools: Record<string, boolean> | undefined
+
   const app = new Hono()
   export const App = lazy(() =>
     app
@@ -1415,7 +1417,11 @@ export namespace Server {
           return stream(c, async (stream) => {
             const sessionID = c.req.valid("param").sessionID
             const body = c.req.valid("json")
-            const msg = await SessionPrompt.prompt({ ...body, sessionID })
+            const msg = await SessionPrompt.prompt({
+              ...body,
+              sessionID,
+              tools: { ...defaultTools, ...body.tools },
+            })
             stream.write(JSON.stringify(msg))
           })
         },
@@ -2829,8 +2835,17 @@ export namespace Server {
     return result
   }
 
-  export function listen(opts: { port: number; hostname: string; mdns?: boolean; cors?: string[] }) {
+  export function listen(opts: {
+    port: number
+    hostname: string
+    mdns?: boolean
+    cors?: string[]
+    tools?: Record<string, boolean>
+  }) {
     _corsWhitelist = opts.cors ?? []
+    if (opts.tools) {
+      defaultTools = opts.tools
+    }
 
     const args = {
       hostname: opts.hostname,
